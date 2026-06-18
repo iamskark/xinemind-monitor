@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitor XINEMIND</title>
+<style>
+:root{--navy:#1F2A44;--bg:#f4f6fa;--card:#fff;--line:#e3e7ef;--grey:#6B7280;--green:#0B6E4F;--greenbg:#d5f5e3;--amber:#b7791f;--amberbg:#fef3cd;--red:#b42318;--redbg:#fde8e6;--blue:#1d4ed8;--bluebg:#e0e8ff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--navy)}
+header{background:var(--navy);color:#fff;padding:18px 28px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header h1{font-size:18px;letter-spacing:.5px}
+header .sub{font-size:11px;color:#aab3c7}
+.tabs{display:flex;gap:4px;background:var(--navy);padding:0 24px;flex-wrap:wrap}
+.tabs button{background:transparent;border:none;color:#aab3c7;padding:11px 18px;font-size:13px;cursor:pointer;border-bottom:3px solid transparent;font-weight:600}
+.tabs button.active{color:#fff;border-bottom-color:#fff}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 24px 60px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi .n{font-size:26px;font-weight:700}.kpi .l{font-size:11px;color:var(--grey);text-transform:uppercase;letter-spacing:.4px;margin-top:2px}
+.kpi.red .n{color:var(--red)}.kpi.green .n{color:var(--green)}.kpi.amber .n{color:var(--amber)}.kpi.blue .n{color:var(--blue)}
+h2{font-size:14px;margin:22px 0 10px;text-transform:uppercase;letter-spacing:.5px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:9px 12px;text-align:left;font-size:13px;border-bottom:1px solid var(--line)}
+th{background:var(--navy);color:#fff;font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:none}tr:hover td{background:#fafbfd}
+.tag{font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600;white-space:nowrap;display:inline-block}
+.t-grey{background:#f1f3f8;color:var(--grey)}.t-blue{background:var(--bluebg);color:var(--blue)}.t-amber{background:var(--amberbg);color:var(--amber)}.t-green{background:var(--greenbg);color:var(--green)}.t-red{background:var(--redbg);color:var(--red)}
+.pr-Urgent{color:var(--red);font-weight:700}.pr-High{color:var(--amber);font-weight:700}.pr-Mid{color:var(--blue);font-weight:700}.pr-Low{color:var(--grey);font-weight:700}
+.bar{height:8px;background:#eef1f6;border-radius:6px;width:80px;display:inline-block;vertical-align:middle}.bar>i{display:block;height:100%;background:var(--green);border-radius:6px}
+.note{font-size:12px;color:var(--grey);margin-top:18px;line-height:1.7;background:#fff;border:1px dashed var(--line);border-radius:10px;padding:14px}
+.cfg{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:18px;font-size:12px}
+.cfg code{background:#f1f3f8;padding:2px 6px;border-radius:4px}
+.hidden{display:none}
+a{color:var(--blue)}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>🎬 MONITOR XINEMIND — Data Utuh</h1><div class="sub" id="src">mode: data contoh (sambungkan ke Google Sheets untuk live)</div></div>
+  <div class="sub">PT XINEMIND STUDIO LAB</div>
+</header>
+<div class="tabs" id="tabs"></div>
+<div class="wrap">
+  <div class="cfg" id="cfg">
+    <b>Cara membuat ini LIVE & GRATIS dari Google Sheets:</b><br>
+    1. Upload kedua file Excel ke Google Drive XINEMIND → buka sebagai Google Sheets.<br>
+    2. Set akses: <i>Anyone with the link → Viewer</i>.<br>
+    3. Salin ID sheet dari URL (bagian <code>/d/<b>ID</b>/edit</code>), tempel di bawah, lalu Simpan.<br>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input id="idMain" placeholder="ID file Manajemen-Direksi-Project" style="flex:1;min-width:220px;padding:7px 10px;border:1px solid var(--line);border-radius:7px">
+      <input id="idProd" placeholder="ID file Masterfile Produksi" style="flex:1;min-width:220px;padding:7px 10px;border:1px solid var(--line);border-radius:7px">
+      <button onclick="saveCfg()" style="background:var(--navy);color:#fff;border:none;padding:8px 16px;border-radius:7px;cursor:pointer">Simpan & Muat</button>
+    </div>
+  </div>
+  <div id="view"></div>
+  <div class="note" id="note"></div>
+</div>
+
+<script>
+/* ====== CONFIG (otomatis tersimpan di browser) ====== */
+var CFG = JSON.parse(localStorage.getItem('xmd_cfg')||'{}');
+var TODAY=new Date();TODAY.setHours(0,0,0,0);
+var TABS=["Manajemen","Direksi","Produksi","Project"];
+var DATA={man:[],dir:[],dist:[],proj:[]};
+
+/* ====== SAMPLE FALLBACK (tampil bila belum disambung) ====== */
+var SAMPLE={
+ man:[
+  {dir:"CEO",fungsi:"Vision owner",task:"Tentukan arah & target Q3",todo:"Susun OKR Q3",prog:"Proses",due:"2026-06-30",appr:"Disetujui CEO"},
+  {dir:"CGH",fungsi:"Creative & IP",task:"Standarisasi kualitas produksi",todo:"Finalisasi SOP kreatif",prog:"Proses",due:"2026-06-25",appr:"Diajukan"},
+  {dir:"BD",fungsi:"Revenue",task:"Capai target revenue Juni",todo:"Closing 2 klien",prog:"Belum",due:"2026-06-28",appr:"Diajukan"},
+  {dir:"EP",fungsi:"Ops & Finance",task:"Rapikan finance & COA",todo:"Workshop COA Jumat",prog:"Proses",due:"2026-06-19",appr:"Disetujui EP"}],
+ dist:[
+  {proj:"Klien A — Series Promo",pid:"XA",task:"Produksi konten promo",tid:"XA-T001",prio:"Urgent",prog:"On Progres",due:"2026-06-19",pic:"Jessica"},
+  {proj:"Klien A — Series Promo",pid:"XA",task:"Storyboard & prompt",tid:"XA-T002",prio:"High",prog:"Preview Internal",due:"2026-06-18",pic:"Agge"},
+  {proj:"Klien B — Brand Film",pid:"XB",task:"Quotation visual ref",tid:"XB-T003",prio:"High",prog:"Request",due:"2026-06-20",pic:"Agge"},
+  {proj:"Internal — Showreel",pid:"INT",task:"Edit showreel Q2",tid:"INT-T004",prio:"Mid",prog:"On Progres",due:"2026-06-24",pic:"Jessica"}]
+};
+
+function parseD(s){if(!s)return null;var p=(''+s).split('-');return p.length===3?new Date(+p[0],+p[1]-1,+p[2]):null;}
+function fmtD(s){var d=parseD(s);if(!d)return s||'-';var b=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];return d.getDate()+" "+b[d.getMonth()]+" "+d.getFullYear();}
+function statusOf(prog,due){if(prog==="Done"||prog==="DONE")return["DONE","t-green"];var d=parseD(due);if(!d)return["—","t-grey"];if(d<TODAY)return["TERLAMBAT","t-red"];if((d-TODAY)/864e5<=14)return["WARNING ≤14h","t-amber"];return["ON TRACK","t-blue"];}
+function progTag(p){var m={Belum:"t-grey",Proses:"t-blue",Review:"t-amber",Done:"t-green",Request:"t-grey","On Progres":"t-blue","Preview Internal":"t-amber","Preview Client":"t-amber",Revisi:"t-red"};return'<span class="tag '+(m[p]||"t-grey")+'">'+(p||"-")+'</span>';}
+function kpi(arr){return '<div class="kpis">'+arr.map(x=>'<div class="kpi '+(x.c||'')+'"><div class="n">'+x.n+'</div><div class="l">'+x.l+'</div></div>').join('')+'</div>';}
+function el(id){return document.getElementById(id);}
+
+/* ====== RENDER per tab ====== */
+function renderManajemen(){
+  var d=DATA.man.length?DATA.man:SAMPLE.man;
+  var h=kpi([
+    {n:d.length,l:"Total Target"},
+    {n:d.filter(x=>x.prog==="Done").length,l:"Selesai",c:"green"},
+    {n:d.filter(x=>x.prog==="Proses"||x.prog==="Review").length,l:"Berjalan",c:"blue"},
+    {n:d.filter(x=>{var s=statusOf(x.prog,x.due)[0];return s==="TERLAMBAT";}).length,l:"Terlambat",c:"red"},
+    {n:d.filter(x=>x.appr&&x.appr.indexOf("CEO")>=0).length,l:"Disetujui CEO",c:"amber"}]);
+  h+='<h2>Target & Tugas Direksi</h2><table><tr><th>Direksi</th><th>Fungsi</th><th>Target/Task</th><th>To Do</th><th>Progress</th><th>Due</th><th>Approval</th></tr>';
+  d.forEach(x=>{h+='<tr><td><b>'+x.dir+'</b></td><td>'+(x.fungsi||'')+'</td><td>'+x.task+'</td><td>'+(x.todo||'')+'</td><td>'+progTag(x.prog)+'</td><td>'+fmtD(x.due)+'</td><td>'+(x.appr||'')+'</td></tr>';});
+  return h+'</table>';
+}
+function renderDireksi(){
+  var d=DATA.man.length?DATA.man:SAMPLE.man;
+  var h='<h2>Running Task per Direksi (Status ≤14 hari)</h2><table><tr><th>Direksi</th><th>Running Task</th><th>Progress</th><th>Due</th><th>Status</th></tr>';
+  d.filter(x=>x.prog!=="Done").forEach(x=>{var s=statusOf(x.prog,x.due);h+='<tr><td><b>'+x.dir+'</b></td><td>'+x.task+'</td><td>'+progTag(x.prog)+'</td><td>'+fmtD(x.due)+'</td><td><span class="tag '+s[1]+'">'+s[0]+'</span></td></tr>';});
+  return h+'</table>';
+}
+function renderProduksi(){
+  var d=DATA.dist.length?DATA.dist:SAMPLE.dist;
+  var active=d.filter(x=>x.prog!=="Done");
+  var dueWk=d.filter(x=>{var dd=parseD(x.due);return dd&&dd>=TODAY&&(dd-TODAY)/864e5<=7&&x.prog!=="Done";}).length;
+  var late=d.filter(x=>{var dd=parseD(x.due);return dd&&dd<TODAY&&x.prog!=="Done";}).length;
+  var h=kpi([
+    {n:d.length,l:"Total Task"},{n:active.length,l:"Aktif",c:"blue"},
+    {n:d.filter(x=>x.prog==="Done").length,l:"Done",c:"green"},
+    {n:dueWk,l:"Due Minggu Ini",c:"amber"},{n:late,l:"Terlambat",c:"red"},
+    {n:d.filter(x=>x.prio==="Urgent"&&x.prog!=="Done").length,l:"Urgent",c:"red"}]);
+  // load per PIC
+  var pics={};d.forEach(x=>{(pics[x.pic]=pics[x.pic]||[]).push(x);});
+  h+='<h2>Load Team (per PIC)</h2><table><tr><th>PIC</th><th>Task Aktif</th><th>Urgent</th><th>Terlambat</th><th>Done</th></tr>';
+  Object.keys(pics).sort().forEach(p=>{var r=pics[p];h+='<tr><td><b>'+p+'</b></td><td>'+r.filter(x=>x.prog!=="Done").length+'</td><td class="pr-Urgent">'+r.filter(x=>x.prio==="Urgent"&&x.prog!=="Done").length+'</td><td style="color:var(--red)">'+r.filter(x=>{var dd=parseD(x.due);return dd&&dd<TODAY&&x.prog!=="Done";}).length+'</td><td style="color:var(--green)">'+r.filter(x=>x.prog==="Done").length+'</td></tr>';});
+  h+='</table><h2>Distribution Task</h2><table><tr><th>Project</th><th>Task ID</th><th>Task</th><th>Priority</th><th>Status</th><th>Due</th><th>PIC</th></tr>';
+  d.forEach(x=>{h+='<tr><td>'+x.proj+'</td><td><b>'+x.tid+'</b></td><td>'+x.task+'</td><td class="pr-'+x.prio+'">'+x.prio+'</td><td>'+progTag(x.prog)+'</td><td>'+fmtD(x.due)+'</td><td>'+x.pic+'</td></tr>';});
+  return h+'</table>';
+}
+function renderProject(){
+  var d=DATA.dist.length?DATA.dist:SAMPLE.dist;
+  var byp={};d.forEach(x=>{(byp[x.proj]=byp[x.proj]||[]).push(x);});
+  var h='<h2>Status Project (untuk Oddo / preview client)</h2><table><tr><th>Project</th><th>Total Task</th><th>Done</th><th>Status Ringkas</th></tr>';
+  Object.keys(byp).forEach(p=>{var r=byp[p];var done=r.filter(x=>x.prog==="Done").length;var st=done===r.length?["SELESAI","t-green"]:(r.some(x=>{var dd=parseD(x.due);return dd&&dd<TODAY&&x.prog!=="Done";})?["ADA TERLAMBAT","t-red"]:["BERJALAN","t-blue"]);h+='<tr><td><b>'+p+'</b></td><td>'+r.length+'</td><td>'+done+'</td><td><span class="tag '+st[1]+'">'+st[0]+'</span></td></tr>';});
+  return h+'</table>';
+}
+var R={Manajemen:renderManajemen,Direksi:renderDireksi,Produksi:renderProduksi,Project:renderProject};
+var cur="Manajemen";
+function draw(){el('view').innerHTML=R[cur]();
+  el('note').innerHTML="Sumber: "+(DATA.man.length||DATA.dist.length?"Google Sheets (live)":"data contoh")+". "+
+   "Update data di spreadsheet → klik Reload browser. Website ini bisa di-host gratis di Google Sites / GitHub Pages, atau dibuka langsung file-nya.";}
+function setTabs(){el('tabs').innerHTML=TABS.map(t=>'<button class="'+(t===cur?'active':'')+'" onclick="go(\''+t+'\')">'+t+'</button>').join('');}
+function go(t){cur=t;setTabs();draw();}
+
+/* ====== LIVE: tarik CSV dari Google Sheets (gviz) ====== */
+function gviz(id,sheet){return 'https://docs.google.com/spreadsheets/d/'+id+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(sheet);}
+function csv(text){var rows=[],row=[],cur='',q=false;for(var i=0;i<text.length;i++){var c=text[i];if(q){if(c=='"'){if(text[i+1]=='"'){cur+='"';i++;}else q=false;}else cur+=c;}else{if(c=='"')q=true;else if(c==','){row.push(cur);cur='';}else if(c=='\n'){row.push(cur);rows.push(row);row=[];cur='';}else if(c!='\r')cur+=c;}}if(cur||row.length){row.push(cur);rows.push(row);}return rows;}
+function loadLive(){
+  if(!CFG.idMain&&!CFG.idProd){draw();return;}
+  el('src').textContent="memuat dari Google Sheets…";
+  var jobs=[];
+  if(CFG.idMain){
+    jobs.push(fetch(gviz(CFG.idMain,"DASHBOARD MANAJEMEN")).then(r=>r.text()).then(t=>{var rows=csv(t).slice(1);DATA.man=rows.filter(r=>r[0]).map(r=>({dir:r[0],fungsi:r[1],task:r[2],todo:r[3],prog:r[4],due:r[5],appr:r[6]}));}).catch(()=>{}));
+  }
+  if(CFG.idProd){
+    jobs.push(fetch(gviz(CFG.idProd,"DISTRIBUTION TASK")).then(r=>r.text()).then(t=>{var rows=csv(t).slice(1);DATA.dist=rows.filter(r=>r[2]).map(r=>({proj:r[0],pid:r[1],task:r[2],tid:r[3],prio:r[4],prog:r[5],due:r[6],pic:r[7]}));}).catch(()=>{}));
+  }
+  Promise.all(jobs).then(()=>{el('src').textContent=(DATA.man.length||DATA.dist.length)?"mode: LIVE dari Google Sheets":"mode: data contoh (gagal memuat — cek akses sheet)";draw();});
+}
+function saveCfg(){CFG={idMain:el('idMain').value.trim(),idProd:el('idProd').value.trim()};localStorage.setItem('xmd_cfg',JSON.stringify(CFG));loadLive();}
+el('idMain').value=CFG.idMain||'';el('idProd').value=CFG.idProd||'';
+setTabs();loadLive();
+</script>
+</body>
+</html>
